@@ -138,6 +138,17 @@ def _rank(finding: dict) -> int:
     return 0 if finding["severity"] == "bad" else 1
 
 
+MIN_RECLAIM_MB = 200      # below this, cleaning temp files is not worth suggesting
+
+
+def _measure_temp() -> float | None:
+    """Dry run: how many MB would clean_temp free? None if it cannot be measured."""
+    try:
+        return clean_temp(dry_run=True)["freed_mb"]
+    except (OSError, RuntimeError):
+        return None
+
+
 def suggest_fixes(findings: list[dict], limit: int = 2) -> list[dict]:
     system_drive = (os.environ.get("SystemDrive", "C:") + "\\").upper()
     top_apps = next((f["evidence"].get("top_memory", [])
@@ -149,10 +160,13 @@ def suggest_fixes(findings: list[dict], limit: int = 2) -> list[dict]:
 
         if f["check"] == "disk" and problem and \
                 f["evidence"].get("mount", "").upper() == system_drive:
-            candidates.append((_rank(f), {
-                "id": "clean_temp", "automatic": True, "risk": "low",
-                "title": "Delete temporary files older than 1 day",
-                "why": f["summary"]}))
+            freed = _measure_temp()          # measure first, then decide
+            if freed is None or freed >= MIN_RECLAIM_MB:
+                size = f" (frees about {freed:,.0f} MB)" if freed is not None else ""
+                candidates.append((_rank(f), {
+                    "id": "clean_temp", "automatic": True, "risk": "low",
+                    "title": "Delete temporary files older than 1 day" + size,
+                    "why": f["summary"]}))
 
         if f["check"] == "network" and f["evidence"].get("internet_ok") \
                 and not f["evidence"].get("dns_ok"):

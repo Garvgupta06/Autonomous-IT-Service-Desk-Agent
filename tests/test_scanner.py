@@ -27,6 +27,13 @@ def test_no_internet():
 def test_healthy_network():
     assert judge_network(True, True, True)[0] == "ok"
 
+@pytest.fixture(autouse=True)
+def fake_temp_measure(monkeypatch):
+    """Suggestions must not depend on the real temp folder of the machine."""
+    monkeypatch.setattr(fixes, "clean_temp",
+                        lambda dry_run=True: {"files": 900, "freed_mb": 1500.0, "dry_run": dry_run})
+
+
 def finding(check, severity, summary="x", **evidence):
     return {"check": check, "severity": severity, "summary": summary, "evidence": evidence}
 
@@ -287,3 +294,22 @@ def test_update_drivers_dry_run_skips_firmware(monkeypatch):
     monkeypatch.setattr(fixes, "read_driver_updates", lambda: parse_driver_updates([firmware, ROW]))
     assert run_fix("update_drivers")["would_install"] == ["Realtek - Bluetooth - 1.2.3"]
 
+
+
+def test_clean_temp_title_shows_what_it_would_free():
+    fix = suggest_fixes([finding("disk", "warn", mount="C:\\")])[0]
+    assert fix["id"] == "clean_temp" and "1,500 MB" in fix["title"]
+
+
+def test_clean_temp_skipped_when_almost_nothing_to_free(monkeypatch):
+    monkeypatch.setattr(fixes, "clean_temp",
+                        lambda dry_run=True: {"files": 3, "freed_mb": 12.0, "dry_run": True})
+    assert suggest_fixes([finding("disk", "warn", mount="C:\\")]) == []
+
+
+def test_clean_temp_still_offered_if_measuring_fails(monkeypatch):
+    def boom(dry_run=True):
+        raise OSError("denied")
+    monkeypatch.setattr(fixes, "clean_temp", boom)
+    fix = suggest_fixes([finding("disk", "warn", mount="C:\\")])[0]
+    assert fix["id"] == "clean_temp" and "frees" not in fix["title"]
