@@ -5,6 +5,7 @@ from src.state import AgentState
 from src.scanner.checks import run_for
 from src.orchestrator.classifier import llm
 from src.scanner.fixes import suggest_fixes
+from src.orchestrator.relevance import relevant_chunks
 from src.orchestrator.knowledge import get_runbook_chunks, format_chunks, sources_line
 
 DIAGNOSE_PROMPT = """You are an IT support agent. The user reported a problem, and a scan of
@@ -23,7 +24,8 @@ def scan_node(state: AgentState) -> dict:
 
 def diagnose_node(state: AgentState) -> dict:
     problems = [f["summary"] for f in state["findings"] if f["severity"] in ("warn", "bad")]
-    chunks = get_runbook_chunks(" ".join([state["user_message"]] + problems), top_k=2)
+    chunks = get_runbook_chunks(" ".join([state["user_message"]] + problems), top_k=4)
+    chunks = relevant_chunks(chunks, state.get("category"))[:2]    # drop unrelated runbooks
     runbook = ("\n\nRunbook excerpts (use only for advice, never invent steps):\n"
                + format_chunks(chunks)) if chunks else ""
 

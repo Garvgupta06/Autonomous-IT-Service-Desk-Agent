@@ -313,3 +313,31 @@ def test_clean_temp_still_offered_if_measuring_fails(monkeypatch):
     monkeypatch.setattr(fixes, "clean_temp", boom)
     fix = suggest_fixes([finding("disk", "warn", mount="C:\\")])[0]
     assert fix["id"] == "clean_temp" and "frees" not in fix["title"]
+
+# ---------- runbook relevance gate ----------
+
+from src.orchestrator.relevance import relevant_chunks
+
+
+def _chunk(text, source="a.md"):
+    return {"text": text, "source": source, "chunk_id": "1", "score": 0.03}
+
+
+def test_unrelated_runbook_is_not_cited_for_a_slow_laptop():
+    update = _chunk("Windows Update failed. Restart and retry the update.", "update.txt")
+    assert relevant_chunks([update], "performance") == []
+
+
+def test_matching_runbook_is_kept():
+    perf = _chunk("Applications respond slowly. Check CPU and memory in Task Manager.")
+    assert relevant_chunks([perf], "performance") == [perf]
+
+
+def test_one_stray_word_is_not_enough():
+    assert relevant_chunks([_chunk("Check the network cable.")], "network") == []
+
+
+def test_general_or_unknown_category_quotes_nothing():
+    perf = _chunk("Applications respond slowly. Check CPU and memory.")
+    assert relevant_chunks([perf], "general") == []
+    assert relevant_chunks([perf], None) == []
