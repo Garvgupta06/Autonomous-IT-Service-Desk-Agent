@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel
 from src.state import AgentState
 from src.orchestrator.classifier import llm
-from src.orchestrator.permissions import USER_ROLES, ROLE_PERMISSIONS
+from src.orchestrator.permissions import role_of, is_allowed
 from dataclasses import asdict
 from src.scanner.checks import run_for
 from src.scanner.fixes import run_fix, FIX_CHECK, compare_findings
@@ -40,8 +40,8 @@ def propose_action(state: AgentState) -> dict:
         return {"response": "I can unlock accounts or grant access. Which one do you need?",
                 "pending_action": None}
 
-    role = USER_ROLES.get(uid, "guest")
-    if action not in ROLE_PERMISSIONS.get(role, set()):
+    role = role_of(uid)
+    if not is_allowed(uid, action):
         log(uid, action, "DENIED")
         return {"response": f"Your role ({role}) isn't permitted to {action}. "
                             "I've escalated this to IT staff.",
@@ -57,6 +57,12 @@ def handle_approval(state: AgentState) -> dict:
     uid, action = state["user_id"], state["pending_action"]
     answer = re.sub(r"[^a-z ]", "", state["user_message"].lower()).strip()   # "Yes." -> "yes"
     if answer in YES_ANSWERS:
+        # check again now: the role must still allow it at the moment it runs
+        needed = "fix.run" if action.startswith("fix:") else action
+        if not is_allowed(uid, needed):
+            log(uid, action, "DENIED AT EXECUTION")
+            return {"response": "Your role is not permitted to do that, so nothing was changed.",
+                    "pending_action": None}
         if action.startswith("fix:"):
             return run_approved_fix(state)
         result = EXECUTORS[action](uid)
