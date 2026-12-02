@@ -20,9 +20,8 @@
     <ul class="ticks"><li>AI answers with source references</li><li>Live ticket status tracking</li><li>Separate views for users and IT admins</li></ul>
   </div>
   <div class="auth-panel"><div class="card auth-card">
-    <div class="tabs"><button class="tab active" data-mode="login" type="button">Log in</button><button class="tab" data-mode="signup" type="button">Sign up</button></div>
+    <div class="tabs"><button class="tab active" data-mode="login" type="button">Log in</button><button class="tab" data-mode="signup" type="button" id="signupTab">Sign up</button></div>
     <form id="authForm" novalidate>
-      <div class="seg" id="roleSeg" aria-label="Role"><button type="button" class="seg-btn active" data-role="user">Employee / Student</button><button type="button" class="seg-btn" data-role="admin">IT Support Admin</button></div>
       <label data-signup hidden>Full name <input name="name" autocomplete="name"><small class="err" data-err="name"></small></label>
       <label>Email <input name="email" type="email" autocomplete="email"><small class="err" data-err="email"></small></label>
       <label>Password <input name="password" type="password" autocomplete="current-password"><small class="err" data-err="password"></small></label>
