@@ -120,3 +120,21 @@ def test_yes_with_punctuation_approves():
     out = action_agent.handle_approval(
         {"user_id": "u1", "user_message": "Yes.", "pending_action": "unlock_account"})
     assert AUDIT_LOG[-1]["outcome"] == "EXECUTED"
+
+def test_unknown_user_cannot_run_an_approved_fix(monkeypatch):
+    called = []
+    monkeypatch.setattr(action_agent, "run_fix", lambda *a, **k: called.append(1))
+    out = action_agent.handle_approval(
+        {"user_id": "stranger", "user_message": "yes", "pending_action": "fix:clean_temp"})
+    assert not called and out["pending_action"] is None
+    assert AUDIT_LOG[-1]["outcome"] == "DENIED AT EXECUTION"
+
+
+def test_employee_approved_fix_still_runs(monkeypatch):
+    monkeypatch.setattr(action_agent, "run_fix",
+                        lambda *a, **k: {"freed_mb": 1.0, "dry_run": False})
+    monkeypatch.setattr(action_agent, "run_for", lambda cat: [])
+    out = action_agent.handle_approval(
+        {"user_id": "u1", "user_message": "yes", "pending_action": "fix:clean_temp",
+         "findings": []})
+    assert out["response"].startswith("Ran clean_temp")

@@ -63,3 +63,47 @@ def test_desk_agent_can_create_for_others():
 def test_unknown_user_denied():
     with pytest.raises(PermissionDenied):
         authorize("ghost", "ticket.view", T1)
+
+# ---------- policy comes from data/access_policy.json ----------
+
+import json
+from src.tickets import rbac
+from src.orchestrator.permissions import is_allowed, ROLE_PERMISSIONS
+
+
+def test_policy_file_loads_and_roles_match():
+    users, policy = rbac.load_policy()
+    assert users["u1"].role == "employee" and "ticket.view" in policy["employee"]
+
+
+def test_unknown_role_in_policy_file_is_rejected(tmp_path):
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps({"users": {"x": {"role": "ghost"}}, "policy": {}}))
+    with pytest.raises(ValueError):
+        rbac.load_policy(f)
+
+
+def test_unknown_scope_in_policy_file_is_rejected(tmp_path):
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps({"users": {}, "policy": {"r": {"fix.run": {"scope": "world"}}}}))
+    with pytest.raises(ValueError):
+        rbac.load_policy(f)
+
+
+def test_employee_may_unlock_but_not_grant_access():
+    assert is_allowed("u1", "unlock_account") and not is_allowed("u1", "grant_access")
+    assert is_allowed("u2", "grant_access")
+
+
+def test_unknown_user_cannot_run_fixes_or_actions():
+    assert not is_allowed("stranger", "fix.run")
+    assert not is_allowed("stranger", "unlock_account")
+
+
+def test_employee_can_run_fixes_but_the_desk_agent_cannot():
+    assert is_allowed("u1", "fix.run") and not is_allowed("bot", "fix.run")
+
+
+def test_role_permissions_still_match_the_old_shape():
+    assert ROLE_PERMISSIONS["employee"] == {"unlock_account"}
+    assert ROLE_PERMISSIONS["it_admin"] == {"unlock_account", "grant_access"}

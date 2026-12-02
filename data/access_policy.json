@@ -1,0 +1,108 @@
+{
+  "users": {
+    "u1": {
+      "role": "employee",
+      "team": "alpha"
+    },
+    "u3": {
+      "role": "employee",
+      "team": "alpha"
+    },
+    "u4": {
+      "role": "employee",
+      "team": "beta"
+    },
+    "m1": {
+      "role": "manager",
+      "team": "alpha"
+    },
+    "b1": {
+      "role": "boss"
+    },
+    "u2": {
+      "role": "it_admin"
+    },
+    "bot": {
+      "role": "desk_agent"
+    }
+  },
+  "policy": {
+    "employee": {
+      "ticket.create": {
+        "scope": "own"
+      },
+      "ticket.view": {
+        "scope": "own"
+      },
+      "account.unlock": {
+        "scope": "own"
+      },
+      "fix.run": {
+        "scope": "own"
+      }
+    },
+    "manager": {
+      "ticket.create": {
+        "scope": "own"
+      },
+      "ticket.view": {
+        "scope": "team"
+      },
+      "account.unlock": {
+        "scope": "own"
+      },
+      "fix.run": {
+        "scope": "own"
+      }
+    },
+    "boss": {
+      "ticket.create": {
+        "scope": "own"
+      },
+      "ticket.view": {
+        "scope": "all"
+      },
+      "account.unlock": {
+        "scope": "own"
+      },
+      "fix.run": {
+        "scope": "own"
+      }
+    },
+    "desk_agent": {
+      "ticket.create": {
+        "scope": "all"
+      },
+      "ticket.view": {
+        "scope": "all"
+      },
+      "ticket.change_status": {
+        "scope": "all",
+        "needs_approval": true
+      }
+    },
+    "it_admin": {
+      "ticket.create": {
+        "scope": "all"
+      },
+      "ticket.view": {
+        "scope": "all"
+      },
+      "ticket.change_status": {
+        "scope": "all"
+      },
+      "ticket.assign": {
+        "scope": "all"
+      },
+      "account.unlock": {
+        "scope": "all"
+      },
+      "access.grant": {
+        "scope": "all"
+      },
+      "fix.run": {
+        "scope": "all"
+      }
+    }
+  }
+}
