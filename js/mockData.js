@@ -12,14 +12,15 @@ const MOCK_CHAT_REPLY = {
   answer: "This is a MOCK response, not a real AI answer.\n\nTypical Wi-Fi-but-no-internet checklist:\n1) Turn Wi-Fi off and on.\n2) Restart the router and laptop.\n3) Forget the network and reconnect.\n4) Check whether other devices work.\n5) Raise a ticket if it persists.",
   sources: ["Mock source: Network Troubleshooting Guide", "Mock source: Wi-Fi FAQ"]
 };
-function mockUser(email, role, name) {
+function mockUser(email, name) {
+  const role = email.toLowerCase().startsWith("admin") ? "admin" : "user";   // mock only: role from the email
   const n = name || email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
   return { user: { name: n, email: email.toLowerCase(), role }, token: "mock-token" };
 }
-// Same method names as RealApi in api.js. Mock login trusts the chosen role: simulation only, NOT real security.
+// Same method names as RealApi in api.js. Mock login accepts any password: simulation only, NOT real security.
 const MockApi = {
-  async login({ email, role }) { await delay(700); return mockUser(email, role); },
-  async signup({ name, email, role }) { await delay(900); return mockUser(email, role, name); },
+  async login({ email }) { await delay(700); return mockUser(email); },
+  async signup({ name, email }) { await delay(900); return mockUser(email, name); },
   async getTickets() {
     await delay(600);
     const u = (Session.get() || {}).user || {};

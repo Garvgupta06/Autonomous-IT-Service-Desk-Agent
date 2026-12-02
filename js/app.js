@@ -3,6 +3,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 const slug = s => s.toLowerCase().replace(/\s+/g, "-");
 const MOCK = CONFIG.USE_MOCK;
+const MOCK_TICKET_LIST = MOCK || !CONFIG.TICKET_LIST_READY;   // ticket list/status changes are sample data
 const ROLE_LABEL = { user: "Employee / Student", admin: "IT Support Admin" };
 let user = null;
 
@@ -18,11 +19,19 @@ function showErrors(form, errs) {
   const first = $(".invalid", form); if (first) first.focus();
 }
 document.addEventListener("input", e => { if (e.target.classList.contains("invalid")) { e.target.classList.remove("invalid"); const s = e.target.closest("label"); if (s) $("[data-err]", s).textContent = ""; } });
-$$("[data-mock-note]").forEach(n => { if (MOCK) n.textContent = "Mock mode: showing sample data. Nothing is sent to or saved on a backend."; else n.hidden = true; });
-$$("[data-mock-demo]").forEach(n => { if (MOCK) n.textContent = "Mock mode: use any email and a password of 6+ characters. Try student@college.edu (sees own tickets) or admin@college.edu with the IT Support Admin role. This simulates login and is not real security."; else n.hidden = true; });
+$$("[data-mock-note]").forEach(n => {
+  if (MOCK) n.textContent = "Mock mode: showing sample data. Nothing is sent to or saved on a backend.";
+  else if (MOCK_TICKET_LIST) n.textContent = "The ticket list and status changes use sample data (IDs start with MOCK-). Chat and new tickets are real.";
+  else n.hidden = true;
+});
+$$("[data-mock-demo]").forEach(n => {
+  n.textContent = MOCK
+    ? "Mock mode: use any email and a password of 8+ characters. Try student@college.edu or admin@college.edu. This simulates login and is not real security."
+    : "New here? Use Sign up. Everyone who signs up is an employee. IT admins are created by the IT team.";
+});
 
-/* ---------- Authentication (simulated session in localStorage) ---------- */
-let authMode = "login", authRole = "user";
+/* ---------- Authentication (token from the backend, kept in localStorage) ---------- */
+let authMode = "login";
 const authForm = $("#authForm");
 function setMode(m) {
   authMode = m;
@@ -33,22 +42,19 @@ function setMode(m) {
   $("#authResult").className = ""; $("#authResult").textContent = ""; showErrors(authForm, {});
 }
 $$(".tab").forEach(t => t.addEventListener("click", () => setMode(t.dataset.mode)));
-$("#roleSeg").addEventListener("click", e => {
-  const b = e.target.closest(".seg-btn"); if (!b) return;
-  authRole = b.dataset.role; $$(".seg-btn").forEach(x => x.classList.toggle("active", x === b));
-});
 authForm.addEventListener("submit", async ev => {
   ev.preventDefault();
   const d = Object.fromEntries(new FormData(authForm)), errs = {};
   if (authMode === "signup" && d.name.trim().length < 2) errs.name = "Enter your full name.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) errs.email = "Enter a valid email address.";
-  if (d.password.length < 6) errs.password = "Password must be at least 6 characters.";
+  if (d.password.length < 8) errs.password = "Password must be at least 8 characters.";
   showErrors(authForm, errs);
   const res = $("#authResult"); res.className = ""; res.textContent = "";
   if (Object.keys(errs).length) return;
   setBusy($("#authBtn"), true);
   try {
-    const payload = { name: d.name, email: d.email.trim(), password: d.password, role: authRole };
+    const payload = authMode === "login" ? { email: d.email.trim(), password: d.password }
+                                         : { name: d.name, email: d.email.trim(), password: d.password };   // no role: the server decides
     const r = authMode === "login" ? await Api.login(payload) : await Api.signup(payload);
     Session.set({ user: r.user, token: r.token }); user = r.user;
     authForm.reset(); location.hash = "#home"; showApp(); toast("Welcome, " + user.name.split(" ")[0] + "!");
@@ -119,7 +125,7 @@ function openTicket(tk) {
     ["Open", "In Progress", "Resolved"].forEach(s => { const o = el("option", "", s); o.selected = s === tk.status; sel.append(o); });
     save.addEventListener("click", async () => {
       setBusy(save, true);
-      try { await Api.updateTicketStatus(tk.id, sel.value); toast("Status updated to " + sel.value + (MOCK ? " (mock, resets on reload)" : "")); $("#ticketDialog").close(); refresh(); }
+      try { await Api.updateTicketStatus(tk.id, sel.value); toast("Status updated to " + sel.value + (MOCK_TICKET_LIST ? " (mock, resets on reload)" : "")); $("#ticketDialog").close(); refresh(); }
       catch (e) { toast(e.message || "Couldn't update the status.", "err"); } finally { setBusy(save, false); }
     });
     row.append(sel, save); body.append(row);
@@ -190,14 +196,14 @@ form.addEventListener("submit", async ev => {
   if (Object.keys(errs).length) return;
   setBusy($("#submitBtn"), true);
   try {
-    const created = Api.createTicket({ ...d, requester: user.email });
-    const made = await created;
-    res.className = "ok-box"; res.textContent = "Ticket created in Jira: " + made.key;
-    toast("Ticket " + made.key + " created"); form.reset();
+    const made = await Api.createTicket(d);   // the backend takes the requester from the login token
+    if (MOCK) { res.className = "ok-box"; res.textContent = "Mock mode: ticket not saved."; toast("Mock ticket submitted"); }
+    else { res.className = "ok-box"; res.textContent = "Ticket created in Jira: " + made.key; toast("Ticket " + made.key + " created"); }
+    form.reset();
   } catch (e) { console.error(e); res.className = "error-box"; res.textContent = "Couldn't submit: " + e.message; }
   finally { setBusy($("#submitBtn"), false); }
 });
 
 /* ---------- Start: restore session or show login ---------- */
 const saved = Session.get();
-if (saved && saved.user) { user = saved.user; showApp(); } else showAuth();
+if (saved && saved.user && saved.token) { user = saved.user; showApp(); } else showAuth();   // the backend still checks the token on every request
