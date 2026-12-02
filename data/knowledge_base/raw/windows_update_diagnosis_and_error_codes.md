@@ -36,7 +36,7 @@ Before taking action, record in the ticket:
 * At least 15 GB available on the system drive for update staging (20 GB recommended). If less is available, first follow the low disk space runbook (low_disk_space.md), then retry the update.
 * Do not disable MDM enrollment, change Group Policy objects, or stop endpoint detection and response (EDR) sensors.
 
-## Windows Update Diagnosis Step 1: Check Staging Room and Pending Restart
+## Windows Update Diagnosis Step 1: Check Update Staging Capacity and Pending Restart
 
 1. Check the space available on drive C: in Settings > System > Storage. It should be at least 15 GB for update staging.
 2. If it is below 15 GB, follow low_disk_space.md. An IT engineer can also run Disk Cleanup (cleanmgr.exe) from an elevated Command Prompt to remove temporary system cache. Never delete user documents or unapproved folders.
@@ -51,7 +51,7 @@ Before taking action, record in the ticket:
 
 ## Windows Update Error Code Decision Guide
 
-* 0x80070070 (ERROR_DISK_FULL): not enough room for update staging on C:. Follow low_disk_space.md, then retry.
+* 0x80070070 (ERROR_DISK_FULL): not enough capacity for update staging on C:. Follow low_disk_space.md, then retry.
 * 0x80244xxx (network or proxy, for example 0x8024401C or 0x8024402C): check WSUS or CDN reachability and the WinHTTP proxy (PowerShell runbook, connectivity test).
 * 0x80248007 or 0x80248014 (Windows Update datastore corruption): go to the cache reset in windows_update_repair_and_cache_reset.md.
 * 0x800F081F, 0x800F0906 or 0x800F0988 (component store corruption): go directly to DISM and SFC repair in windows_update_repair_and_cache_reset.md.

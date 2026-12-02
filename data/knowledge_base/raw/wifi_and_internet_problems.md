@@ -6,7 +6,7 @@
 ## Symptoms of Wi-Fi and Internet Problems
 
 * No internet, or Windows shows "No internet, secured".
-* Wi-Fi is off, missing, or the laptop can't connect to Wi-Fi.
+* Wi-Fi (wifi) is off, missing, or not connecting; the laptop can't connect to Wi-Fi.
 * The Wi-Fi network keeps disconnecting.
 * Internet is slow or pages time out.
 * DNS failure: the internet seems connected but websites do not open, or the browser shows "DNS_PROBE_FINISHED_NXDOMAIN" or "server not found".
@@ -27,13 +27,13 @@ With your approval, IT can flush the DNS cache on your laptop. This clears stale
 
 ## Safety for Wi-Fi and Internet Troubleshooting
 
-* Do not disable the firewall, antivirus or VPN security software to get online.
+* Do not disable the firewall or antivirus software to get online.
 * Do not edit the Windows registry or change network adapter settings you do not understand.
-* Do not connect a work laptop to unknown public Wi-Fi without the company VPN.
+* Do not connect a work laptop to unknown public Wi-Fi networks.
 
 ## Escalation for Wi-Fi and Internet Problems
 
-If Wi-Fi still can't connect or there is no internet after these steps, raise a ticket with network support. Record the Wi-Fi network name, the exact error, whether other devices work, and the steps you tried. For VPN errors, use the VPN runbook.
+If Wi-Fi still can't connect or there is no internet after these steps, raise a ticket with network support. Record the Wi-Fi network name, the exact error, whether other devices work, and the steps you tried. For remote-access tunnel errors, use vpn_connection_issues.md instead.
 
 ## Source
 

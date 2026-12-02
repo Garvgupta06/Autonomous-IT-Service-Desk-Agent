@@ -9,7 +9,7 @@
 
 1. Open Settings > Windows Update and select Check for updates. The pending update should download, install and reach "Pending restart" or "You're up to date" with no error.
 2. Restart the computer if Windows Update asks for it.
-3. Confirm the update is installed in PowerShell: `Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 5`. The previously failing KB should be listed with today's date.
+3. Confirm the update is installed in PowerShell: `Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 5`. The previously failing KB should be listed with the current installation date.
 4. Open Reliability Monitor (`perfmon /rel` in the Run dialog). The Windows Update entry should show a blue information icon, "Successful Windows Update", not a red critical event.
 
 ## When to Escalate a Windows Update Failure
