@@ -3,7 +3,9 @@ from fastapi import FastAPI, Header
 from src.graph import graph
 from pydantic import BaseModel
 from fastapi import HTTPException
-from src.jira.client import create_issue, JiraError
+from src.jira.client import create_issue, search_issues, PROJECT_KEY, JiraError
+from src.tickets.view import search_for, to_ui_ticket
+import re
 import threading
 
 from src.auth import service as auth
@@ -120,16 +122,68 @@ class TicketRequest(BaseModel):
 
 
 @app.post("/tickets")
-def create_ticket(t: TicketRequest):
+@app.post("/tickets")
+def create_ticket(t: TicketRequest, authorization: str | None = Header(None)):
+    # A logged-in user is always the requester; the body is only used when nobody is logged in and auth is off.
+    requester = current_user_id(authorization) if (authorization or auth_required()) else t.requester
     labels = ["desk-agent"]
     if t.category:
         labels.append(t.category.replace(" ", "_"))     # Jira labels cannot contain spaces
     body = f"Category: {t.category}\nPriority: {t.priority}\n{t.description}"
     try:
-        issue = create_issue(t.title, body, t.requester.replace(" ", "_"), labels)
+        issue = create_issue(t.title, body, requester.replace(" ", "_"), labels)
     except JiraError:
         raise HTTPException(status_code=502, detail="Could not create the ticket in Jira.")
     return {"key": issue["key"]}
+
+
+@app.post("/tickets")
+def create_ticket(t: TicketRequest, authorization: str | None = Header(None)):
+    # A logged-in user is always the requester; the body is only used when nobody is logged in and auth is off.
+    requester = current_user_id(authorization) if (authorization or auth_required()) else t.requester
+    labels = ["desk-agent"]
+    if t.category:
+        labels.append(t.category.replace(" ", "_"))     # Jira labels cannot contain spaces
+    body = f"Category: {t.category}\nPriority: {t.priority}\n{t.description}"
+    try:
+        issue = create_issue(t.title, body, requester.replace(" ", "_"), labels)
+    except JiraError:
+        raise HTTPException(status_code=502, detail="Could not create the ticket in Jira.")
+    return {"key": issue["key"]}
+
+
+@app.get("/tickets")
+def list_tickets(authorization: str | None = Header(None)):
+    """Tickets from Jira: admins see all of them, everyone else only their own."""
+    uid = current_user_id(authorization)
+    role = find_user(uid)["role"]
+    try:
+        issues = search_issues(search_for(role, uid, PROJECT_KEY))
+    except JiraError:
+        raise HTTPException(status_code=502, detail="Could not read tickets from Jira.")
+    return [to_ui_ticket(i) for i in issues]
+
+def list_tickets(authorization: str | None = Header(None)):
+    """Tickets from Jira: admins see all of them, everyone else only their own."""
+    uid = current_user_id(authorization)
+    role = find_user(uid)["role"]
+    try:
+        issues = search_issues(search_for(role, uid, PROJECT_KEY))
+    except JiraError:
+        raise HTTPException(status_code=502, detail="Could not read tickets from Jira.")
+    return [to_ui_ticket(i) for i in issues]
+@app.get("/tickets/{key}")
+def ticket_status(key: str, authorization: str | None = Header(None)):
+    """Live status of one ticket, read from Jira. The UI uses it to keep its ticket history up to date."""
+    if auth_required():
+        current_user_id(authorization)
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-\d+", key):
+        raise HTTPException(status_code=400, detail="Bad ticket key.")
+    try:
+        issue = get_issue(key)
+    except JiraError:
+        raise HTTPException(status_code=502, detail="Could not read the ticket from Jira.")
+    return {"key": issue["key"], "status": issue["status"]}
 
 @app.on_event("startup")
 def warm_rag():
