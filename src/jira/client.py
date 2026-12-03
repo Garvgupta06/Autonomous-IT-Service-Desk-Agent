@@ -97,3 +97,33 @@ def move_issue(key: str, target_status: str) -> dict:
 def add_comment(key: str, text: str) -> dict:
     return _request("POST", f"/rest/api/3/issue/{key}/comment",
                     json={"body": _adf(text)})
+
+
+
+def _adf_text(doc) -> str:
+    """Flatten Jira's rich-text format back to plain lines."""
+    def inline(node):
+        if node.get("type") == "text":
+            return node.get("text", "")
+        return "".join(inline(c) for c in node.get("content", []))
+    return "\n".join(inline(b) for b in (doc or {}).get("content", []))
+
+
+def search_issues(jql: str, limit: int = 100) -> list[dict]:
+    data = _request("POST", "/rest/api/3/search/jql", json={
+        "jql": jql, "maxResults": limit,
+        "fields": ["summary", "status", "labels", "created", "description", "priority"],
+    })
+    rows = []
+    for issue in data.get("issues", []):
+        f = issue["fields"]
+        rows.append({
+            "key": issue["key"],
+            "summary": f.get("summary", ""),
+            "status": (f.get("status") or {}).get("name", ""),
+            "labels": f.get("labels", []),
+            "created": (f.get("created") or "")[:10],
+            "description": _adf_text(f.get("description")),
+            "priority": (f.get("priority") or {}).get("name"),
+        })
+    return rows

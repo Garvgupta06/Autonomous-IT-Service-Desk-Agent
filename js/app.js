@@ -3,7 +3,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 const slug = s => s.toLowerCase().replace(/\s+/g, "-");
 const MOCK = CONFIG.USE_MOCK;
-const MOCK_TICKET_LIST = MOCK || !CONFIG.TICKET_LIST_READY;   // ticket list/status changes are sample data
+const MOCK_TICKET_LIST = MOCK;   // sample data only in mock mode// ticket list/status changes are sample data
 const ROLE_LABEL = { user: "Employee / Student", admin: "IT Support Admin" };
 let user = null;
 
@@ -21,8 +21,7 @@ function showErrors(form, errs) {
 document.addEventListener("input", e => { if (e.target.classList.contains("invalid")) { e.target.classList.remove("invalid"); const s = e.target.closest("label"); if (s) $("[data-err]", s).textContent = ""; } });
 $$("[data-mock-note]").forEach(n => {
   if (MOCK) n.textContent = "Mock mode: showing sample data. Nothing is sent to or saved on a backend.";
-  else if (MOCK_TICKET_LIST) n.textContent = "The ticket list and status changes use sample data (IDs start with MOCK-). Chat and new tickets are real.";
-  else n.hidden = true;
+  else n.textContent = "Tickets you raise here are listed below. Their status is read from Jira and refreshes automatically.";
 });
 $$("[data-mock-demo]").forEach(n => {
   n.textContent = MOCK
@@ -118,9 +117,9 @@ function showError(c, msg, retry) {
 }
 function openTicket(tk) {
   const body = $("#dialogBody"); body.replaceChildren(el("h3", "", tk.title));
-  [["ID", tk.id], ["Category", tk.category], ["Priority", tk.priority], ["Status", tk.status], ["Created", tk.created], ["Description", tk.description]]
+  [["ID", tk.id], ["Category", tk.category], ["Priority", tk.priority], ["Status", tk.status], ["Created", tk.created], ...(tk.requester ? [["Requested by", tk.requester]] : []), ["Description", tk.description]]
     .forEach(([k, v]) => { const r = el("p"); r.append(el("strong", "", k + ": "), document.createTextNode(v)); body.append(r); });
-  if (user.role === "admin") {
+  if (user.role === "admin" && tk.id.startsWith("MOCK-")) {
     const row = el("div", "admin-row"), sel = el("select"), save = el("button", "btn small", "Update status");
     ["Open", "In Progress", "Resolved"].forEach(s => { const o = el("option", "", s); o.selected = s === tk.status; sel.append(o); });
     save.addEventListener("click", async () => {
@@ -132,7 +131,9 @@ function openTicket(tk) {
   }
   $("#ticketDialog").showModal();
 }
-$("#closeDialog").addEventListener("click", () => $("#ticketDialog").close());
+$("#ticketDialog").addEventListener("click", e => {
+  if (e.target.id === "closeDialog" || e.target === e.currentTarget) e.currentTarget.close();
+});
 
 /* ---------- Dashboard ---------- */
 async function loadDashboard() {
@@ -159,6 +160,7 @@ $("#filters").addEventListener("click", e => {
   const b = e.target.closest(".chip"); if (!b) return;
   $$(".chip").forEach(c => c.classList.toggle("active", c === b)); currentFilter = b.dataset.status; loadTicketsPage();
 });
+setInterval(() => { if (user && !MOCK && location.hash === "#tickets") loadTicketsPage(); }, 30000);   // pick up status changes from Jira
 
 /* ---------- Chat ---------- */
 const messages = $("#messages"), input = $("#chatInput"), sendBtn = $("#sendBtn");

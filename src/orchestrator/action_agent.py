@@ -8,6 +8,7 @@ from dataclasses import asdict
 from src.scanner.checks import run_for
 from src.scanner.fixes import run_fix, FIX_CHECK, compare_findings
 import re
+from src.orchestrator import escalation
 
 class ActionChoice(BaseModel):
     action: Literal["unlock_account", "grant_access", "unknown"]
@@ -78,14 +79,28 @@ def run_approved_fix(state: AgentState) -> dict:
         result = run_fix(fix_id, dry_run=False)
     except Exception as e:
         log(uid, f"fix:{fix_id}", f"FAILED: {e}")
-        return {"response": f"The fix failed: {e}. No further changes were made.",
-                "pending_action": None}
+        text = f"The fix failed: {e}. No further changes were made."
+        if escalation.enabled():
+            key = escalation.escalate(uid, fix_id, state.get("findings") or [], [], [], f"The fix failed: {e}")
+            text += _ticket_line(uid, fix_id, key)
+        return {"response": text, "pending_action": None}
     log(uid, f"fix:{fix_id}", "EXECUTED")
 
     before = state.get("findings") or []
     after = [asdict(f) for f in run_for(FIX_CHECK.get(fix_id, "general"))]
     lines = [f"Ran {fix_id}: {result}", "", "Before vs after:"]
-    for r in compare_findings(before, after):
+    rows = compare_findings(before, after)
+    for r in rows:
         lines.append(f"- {r['check']}: {r['before']} -> {r['after']} ({r['result']})")
+    if escalation.enabled() and escalation.still_broken(after):
+        key = escalation.escalate(uid, fix_id, before, after, rows, "The re-scan still shows a problem.")
+        lines.append(_ticket_line(uid, fix_id, key).strip())
     return {"response": "\n".join(lines), "pending_action": None, "findings": after}
+
+
+def _ticket_line(uid, fix_id, key):
+    if key:
+        log(uid, f"fix:{fix_id}", f"ESCALATED {key}")
+        return f"\n\nThis is not fully resolved, so I raised ticket {key} for IT staff with the details."
+    return "\n\nI could not raise a ticket automatically. Please use the ticket form."
 
