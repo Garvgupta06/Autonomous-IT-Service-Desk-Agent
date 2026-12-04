@@ -10,10 +10,14 @@
   next call retries (e.g. after Ollama has been started).
 * Importing this module has no side effects: it does not touch Ollama or the
   filesystem and never starts the interactive CLI (run_pipeline.py is not imported).
+* Relevance cutoffs are configured here, in one place (BM25_MIN_SCORE,
+  SEMANTIC_MIN_SCORE). When nothing passes them, ``retrieve`` returns ``[]`` and
+  the caller must answer "no runbook found" instead of citing unrelated files.
 """
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -29,6 +33,55 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE_BASE = ROOT / "data" / "knowledge_base" / "raw"   # same location as run_pipeline.py
 EMBEDDING_MODEL = "nomic-embed-text"
+
+# --------------------------------------------------------------------------- #
+# Relevance cutoffs (single place to configure them)
+# --------------------------------------------------------------------------- #
+# BM25 cutoff, tuned with `python -m backend.rag.evaluate_retrieval --mode bm25`
+# on the runbooks in KNOWLEDGE_BASE. BM25 scores depend on the corpus, so re-run
+# the evaluation and re-tune after adding, removing or splitting runbooks.
+DEFAULT_BM25_MIN_SCORE: float | None = 5.0
+
+# Cosine-similarity cutoff for nomic-embed-text. None = not calibrated yet.
+# Measure it on the real local Ollama with
+# `python -m backend.rag.evaluate_retrieval --mode semantic` and set the value
+# here (or via the RAG_SEMANTIC_MIN_SCORE environment variable). While it is
+# None, the keyword gate is on: only chunks that pass the BM25 cutoff can be
+# returned and semantic similarity just re-orders them.
+DEFAULT_SEMANTIC_MIN_SCORE: float | None = None
+
+
+def _env_threshold(name: str, default: float | None) -> float | None:
+    """Read an optional float override; "none"/"off" disables the cutoff."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    if raw.strip().lower() in {"none", "off", "disabled"}:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        logger.warning("Ignoring invalid %s=%r; using %r", name, raw, default)
+        return default
+
+
+BM25_MIN_SCORE: float | None = _env_threshold("RAG_BM25_MIN_SCORE", DEFAULT_BM25_MIN_SCORE)
+SEMANTIC_MIN_SCORE: float | None = _env_threshold("RAG_SEMANTIC_MIN_SCORE", DEFAULT_SEMANTIC_MIN_SCORE)
+
+
+def retriever_options() -> dict[str, Any]:
+    """Keyword arguments for HybridRetriever built from the configured cutoffs."""
+    return {
+        "bm25_min_score": BM25_MIN_SCORE,
+        "semantic_min_score": SEMANTIC_MIN_SCORE,
+        # Without a measured semantic cutoff, semantic-only hits are not trusted.
+        "keyword_gate": SEMANTIC_MIN_SCORE is None,
+    }
+
+
+def build_hybrid_retriever(chunks, embedder) -> Retriever:
+    """Create a HybridRetriever with the central relevance configuration."""
+    return HybridRetriever(chunks, embedder, **retriever_options())
 
 _retriever: Retriever | None = None
 _lock = threading.Lock()
@@ -46,7 +99,7 @@ def _build_retriever() -> Retriever:
     if not chunks:
         raise RetrievalUnavailableError(f"no documents could be ingested from {KNOWLEDGE_BASE}")
     logger.info("Building retriever from %d document(s), %d chunk(s)", len(result.documents), len(chunks))
-    return HybridRetriever(chunks, OllamaEmbedder(model=EMBEDDING_MODEL))
+    return build_hybrid_retriever(chunks, OllamaEmbedder(model=EMBEDDING_MODEL))
 
 
 def get_retriever() -> Retriever:
@@ -83,7 +136,8 @@ def retrieve(query: str, top_k: int = 3) -> list[dict[str, Any]]:
 
     Each dict has ``text``, ``source`` (filename), ``chunk_id`` and ``score``
     (hybrid fusion score; only meaningful for ordering). An empty or
-    whitespace-only query returns ``[]``.
+    whitespace-only query returns ``[]``, and so does a query for which no
+    chunk passes the relevance cutoffs (no runbook covers it).
 
     Raises:
         ValueError: ``top_k`` is not positive.

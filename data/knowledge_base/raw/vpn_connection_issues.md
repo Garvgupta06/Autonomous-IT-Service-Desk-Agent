@@ -5,7 +5,7 @@
 
 ## Symptoms
 
-* The VPN client cannot connect.
+* The VPN client cannot connect (VPN won't connect or can't connect).
 * The VPN disconnects repeatedly.
 * Internal resources are inaccessible while the VPN is connected.
 
