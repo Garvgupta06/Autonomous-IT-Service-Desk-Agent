@@ -1,0 +1,28 @@
+{
+  "description": "Retrieval evaluation set. expected_sources: the top result must come from one of these files; an empty list means retrieval must return nothing. forbidden_prefixes: no returned result may come from a file whose name starts with one of these. Kept outside raw/ so it is never ingested.",
+  "questions": [
+    {"id": "slow-1", "question": "my laptop is very slow", "expected_sources": ["slow_laptop_performance.md"]},
+    {"id": "slow-2", "question": "laptop is laggy and keeps freezing", "expected_sources": ["slow_laptop_performance.md"], "forbidden_prefixes": ["windows_update"]},
+    {"id": "vpn-1", "question": "VPN won't connect", "expected_sources": ["vpn_connection_issues.md"]},
+    {"id": "bluetooth-1", "question": "bluetooth not working", "expected_sources": ["device_not_working.md"]},
+    {"id": "printer-1", "question": "printer not printing", "expected_sources": ["device_not_working.md"]},
+    {"id": "driver-1", "question": "check my drivers", "expected_sources": ["driver_updates.md"]},
+    {"id": "driver-2", "question": "how do I update my graphics driver", "expected_sources": ["driver_updates.md"]},
+    {"id": "password-1", "question": "how do I reset my password", "expected_sources": ["account_unlock_and_access.md"]},
+    {"id": "disk-1", "question": "disk full free space", "expected_sources": ["low_disk_space.md"], "forbidden_prefixes": ["windows_update"]},
+    {"id": "disk-2", "question": "C drive almost full", "expected_sources": ["low_disk_space.md"], "forbidden_prefixes": ["windows_update"]},
+    {"id": "wifi-1", "question": "wifi not connecting", "expected_sources": ["wifi_and_internet_problems.md"]},
+    {"id": "wifi-2", "question": "no internet connection", "expected_sources": ["wifi_and_internet_problems.md"]},
+    {"id": "dns-1", "question": "internet works but websites do not open, DNS error", "expected_sources": ["wifi_and_internet_problems.md"]},
+    {"id": "mic-1", "question": "microphone not working in calls", "expected_sources": ["device_not_working.md"]},
+    {"id": "update-1", "question": "windows update failed with error 0x80070002", "expected_sources": ["windows_update_diagnosis_and_error_codes.md", "windows_update_repair_and_cache_reset.md", "windows_update_powershell_and_logs.md", "windows_update_escalation_safety_references.md", "windows_update_failure.txt", "windows_troubleshooting.md"]},
+    {"id": "audio-1", "question": "sound not working", "expected_sources": ["device_not_working.md"]},
+    {"id": "webcam-1", "question": "webcam not detected", "expected_sources": ["device_not_working.md"]},
+    {"id": "unlock-1", "question": "my account is locked", "expected_sources": ["account_unlock_and_access.md"]},
+    {"id": "none-1", "question": "what is on the cafeteria menu today", "expected_sources": []},
+    {"id": "none-2", "question": "book a meeting room for friday", "expected_sources": []},
+    {"id": "none-3", "question": "what is the weather tomorrow", "expected_sources": []},
+    {"id": "none-4", "question": "how do I apply for annual leave", "expected_sources": []},
+    {"id": "none-5", "question": "who won the football match yesterday", "expected_sources": []}
+  ]
+}

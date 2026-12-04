@@ -4,7 +4,7 @@ from pathlib import Path
 from backend.rag.ingestion import ingest_directory
 from backend.rag.chunking import chunk_documents
 from backend.rag.embedder import OllamaEmbedder
-from backend.rag.hybrid import HybridRetriever
+from backend.rag.service import BM25_MIN_SCORE, SEMANTIC_MIN_SCORE, build_hybrid_retriever
 
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE_BASE = ROOT / "data" / "knowledge_base" / "raw"
@@ -26,7 +26,10 @@ if not chunks:
 print("\nBuilding semantic and keyword retrieval index...")
 
 embedder = OllamaEmbedder(model="nomic-embed-text")
-retriever = HybridRetriever(chunks, embedder)
+# Same relevance cutoffs as the service used by the agent (configured in service.py).
+retriever = build_hybrid_retriever(chunks, embedder)
+print(f"Relevance cutoffs: BM25 >= {BM25_MIN_SCORE}, semantic >= {SEMANTIC_MIN_SCORE}"
+      f"{' (keyword gate on)' if SEMANTIC_MIN_SCORE is None else ''}")
 
 print("RAG retrieval is ready!")
 
@@ -47,7 +50,7 @@ while True:
         continue
 
     if not results:
-        print("No relevant information was found in the knowledge base.")
+        print("No relevant runbook was found in the knowledge base. Please raise a ticket with IT support.")
         continue
 
     print("\n--- AI-Generated IT Support Answer ---")

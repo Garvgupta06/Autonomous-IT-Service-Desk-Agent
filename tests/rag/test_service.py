@@ -37,9 +37,10 @@ class FakeEmbedder:
 class FakeHybrid:
     builds = 0
 
-    def __init__(self, chunks, embedder):
+    def __init__(self, chunks, embedder, **options):     # options: relevance cutoffs from service.py
         type(self).builds += 1
         self.chunks = chunks
+        self.options = options
         self.last_top_k = None
 
     def search(self, query, top_k=5):
@@ -112,10 +113,10 @@ def test_ollama_unavailable_gives_clear_error_and_retries(monkeypatch, tmp_path)
     class DownHybrid(FakeHybrid):
         down = True
 
-        def __init__(self, chunks, embedder):
+        def __init__(self, chunks, embedder, **options):
             if DownHybrid.down:
                 raise EmbeddingError("connection refused")
-            super().__init__(chunks, embedder)
+            super().__init__(chunks, embedder, **options)
 
     prepare(monkeypatch, tmp_path, hybrid=DownHybrid)
     with pytest.raises(service.RetrievalUnavailableError):
@@ -127,6 +128,9 @@ def test_ollama_unavailable_gives_clear_error_and_retries(monkeypatch, tmp_path)
 def test_real_hybrid_retriever_over_real_files_with_mocked_embeddings(monkeypatch, tmp_path):
     from backend.rag.hybrid import HybridRetriever
     prepare(monkeypatch, tmp_path, hybrid=HybridRetriever)
+    # The absolute BM25 cutoff is tuned for the real runbooks; two 4-word files
+    # can never reach it, so it is switched off for this tiny corpus.
+    monkeypatch.setattr(service, "BM25_MIN_SCORE", None)
     hits = service.retrieve("vpn error 691", top_k=2)
     assert hits[0]["source"] == "vpn.md"
     assert hits[0]["chunk_id"] == "vpn.md#0"

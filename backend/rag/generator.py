@@ -7,6 +7,13 @@ import urllib.request
 
 from .retrieval_base import SearchResult
 
+# Returned (without calling the model) when retrieval found nothing relevant,
+# so no answer is generated and no source is cited.
+NO_RESULTS_MESSAGE = (
+    "I couldn't find relevant information in the knowledge base for that. "
+    "Please raise a ticket with IT support."
+)
+
 
 def generate_answer(
     query: str,
@@ -20,7 +27,7 @@ def generate_answer(
         return "Please enter a question."
 
     if not results:
-        return "I couldn't find relevant information in the knowledge base."
+        return NO_RESULTS_MESSAGE
 
     evidence_parts = []
 
@@ -39,6 +46,8 @@ Use ONLY the evidence supplied below for troubleshooting instructions.
 Do not copy the entire evidence or repeat the documents verbatim.
 Give numbered steps when appropriate.
 If the evidence does not contain enough information, say so.
+If the evidence is about a different problem than the question, say that no
+matching runbook was found and do not cite that source.
 Do not invent commands, policies, or troubleshooting steps.
 Mention the source filename in your answer.
 
